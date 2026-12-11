@@ -133,7 +133,6 @@ class _BeatzaShellState extends State<BeatzaShell> {
   }
 
   Future<void> _saveLibrary() async {
-    if (kIsWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('beatza.localTracks', _tracks.map((e) => jsonEncode(e.toJson())).toList());
     await prefs.setStringList('beatza.likedTracks', _likedPaths.toList());
@@ -155,12 +154,17 @@ class _BeatzaShellState extends State<BeatzaShell> {
         _tracks.add(LocalTrack(path: path, title: name.isEmpty ? file.name : name));
         added++;
       }
-      if (!kIsWeb) await _saveLibrary();
+      await _saveLibrary();
       if (!mounted) return;
       setState(() {});
       _showMessage(added == 0 ? 'No new audio files were added.' : 'Added $added ${added == 1 ? 'track' : 'tracks'} to your library.');
     } catch (error) {
-      if (mounted) setState(() => _error = 'Could not import audio: $error');
+      if (mounted) {
+        setState(() => _error = kIsWeb
+            ? 'Could not save this audio in browser storage. Try a smaller audio file or free browser storage.'
+            : 'Could not import audio: $error');
+        _showMessage(_error!);
+      }
     } finally {
       if (mounted) setState(() => _isImporting = false);
     }
