@@ -209,8 +209,12 @@ class _BeatzaShellState extends State<BeatzaShell> {
       if (_recentPaths.length > 30) _recentPaths.removeLast();
       unawaited(widget.audioHandler?.play() ?? player.play());
       if (mounted) setState(() => _isPlaying = true);
-    } catch (_) {
-      if (mounted) _showMessage('Unable to play this file. Check that it is a supported audio format.');
+    } catch (error, stackTrace) {
+      debugPrint('BEATZA playback error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) {
+        _showMessage('Playback failed: $error');
+      }
     }
   }
 
