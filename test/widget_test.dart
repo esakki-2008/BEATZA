@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beatza/main.dart';
@@ -43,7 +44,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilterChip, 'Hindi'));
     await tester.tap(find.widgetWithText(FilterChip, 'Kuthu'));
     await tester.tap(find.widgetWithText(FilterChip, 'Travel'));
-    await tester.enterText(find.widgetWithText(TextField, 'Add a singer name'), 'A. R. Rahman');
+    await tester.enterText(find.byType(TextField).first, 'A. R. Rahman');
     await tester.tap(find.byIcon(Icons.add_rounded).last);
     await tester.tap(find.text('Save my music DNA'));
     await tester.pumpAndSettle();
