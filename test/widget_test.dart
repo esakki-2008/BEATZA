@@ -32,4 +32,26 @@ void main() {
     expect(find.text('STORAGE MANAGER'), findsOneWidget);
     expect(find.text('No music stored in BEATZA.'), findsOneWidget);
   });
+
+  testWidgets('MyMusic DNA saves taste preferences on device', (tester) async {
+    await tester.pumpWidget(const BeatzaApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('MyMusic DNA'));
+    await tester.pumpAndSettle();
+    expect(find.text('MYMUSIC DNA'), findsOneWidget);
+    expect(find.text('Favourite singers'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilterChip, 'Hindi'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Kuthu'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Travel'));
+    await tester.enterText(find.widgetWithText(TextField, 'Add a singer name'), 'A. R. Rahman');
+    await tester.tap(find.byIcon(Icons.add_rounded).last);
+    await tester.tap(find.text('Save my music DNA'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('beatza.dna.languages'), contains('Hindi'));
+    expect(prefs.getStringList('beatza.dna.genres'), contains('Kuthu'));
+    expect(prefs.getStringList('beatza.dna.moods'), contains('Travel'));
+    expect(prefs.getStringList('beatza.dna.singers'), contains('A. R. Rahman'));
+  });
+
 }
