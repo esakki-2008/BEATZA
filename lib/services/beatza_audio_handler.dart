@@ -28,11 +28,8 @@ class BeatzaAudioHandler extends BaseAudioHandler with SeekHandler {
       AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
       _ => AudioServiceRepeatMode.none,
     };
-    await player.setLoopMode(switch (repeatMode) {
-      AudioServiceRepeatMode.all => LoopMode.all,
-      AudioServiceRepeatMode.one => LoopMode.one,
-      _ => LoopMode.off,
-    });
+    // Each track is loaded as a single source; playlist repeat is handled by skipToNext.
+    await player.setLoopMode(LoopMode.off);
   }
 
   Future<void> setPlaylist(List<MediaItem> items) async {
