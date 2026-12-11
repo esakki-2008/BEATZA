@@ -27,5 +27,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your Library'), findsOneWidget);
     expect(find.text('Your library is waiting'), findsOneWidget);
+    await tester.tap(find.byTooltip('Storage manager'));
+    await tester.pumpAndSettle();
+    expect(find.text('STORAGE MANAGER'), findsOneWidget);
+    expect(find.text('No music stored in BEATZA.'), findsOneWidget);
   });
 }
