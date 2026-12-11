@@ -573,6 +573,7 @@ class _BeatzaShellState extends State<BeatzaShell> {
             Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
             Text(track.artist, style: const TextStyle(fontSize: 9, color: Colors.white54)),
           ])),
+          IconButton(tooltip: 'Now playing', visualDensity: VisualDensity.compact, onPressed: _openNowPlaying, icon: const Icon(Icons.open_in_full_rounded, color: beatzaPurple)),
           IconButton(visualDensity: VisualDensity.compact, onPressed: _playPrevious, icon: const Icon(Icons.skip_previous_rounded, color: Colors.white70)),
           IconButton(visualDensity: VisualDensity.compact, onPressed: () => _isPlaying ? (widget.audioHandler?.pause() ?? _activePlayer.pause()) : (widget.audioHandler?.play() ?? _activePlayer.play()),
             icon: Icon(_isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: beatzaCyan)),
