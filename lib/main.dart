@@ -108,6 +108,11 @@ class _BeatzaShellState extends State<BeatzaShell> {
   void initState() {
     super.initState();
     _loadLibrary();
+    _mediaItemSubscription = widget.audioHandler?.mediaItem.listen((item) {
+      if (!mounted || item == null) return;
+      final index = _tracks.indexWhere((track) => track.path == item.id);
+      if (index >= 0) setState(() => _currentIndex = index);
+    });
   }
 
   Future<void> _loadLibrary() async {
@@ -167,7 +172,13 @@ class _BeatzaShellState extends State<BeatzaShell> {
         return;
       }
       if (_currentIndex != index) {
-        await player.setFilePath(_tracks[index].path);
+        final handler = widget.audioHandler;
+        if (handler != null) {
+          await handler.setPlaylist(_tracks.map((track) => MediaItem(id: track.path, title: track.title, artist: track.artist)).toList());
+          await handler.skipToQueueItem(index);
+        } else {
+          await player.setFilePath(_tracks[index].path);
+        }
         _currentIndex = index;
         _position = Duration.zero;
         _duration = player.duration ?? Duration.zero;
@@ -200,10 +211,14 @@ class _BeatzaShellState extends State<BeatzaShell> {
   }
 
   Future<void> _playNext() async {
-    if (_tracks.isNotEmpty) await _playTrack(((_currentIndex ?? -1) + 1) % _tracks.length);
+    if (_tracks.isEmpty) return;
+    if (widget.audioHandler != null) { await widget.audioHandler!.skipToNext(); }
+    else { await _playTrack(((_currentIndex ?? -1) + 1) % _tracks.length); }
   }
   Future<void> _playPrevious() async {
-    if (_tracks.isNotEmpty) await _playTrack(((_currentIndex ?? 0) - 1 + _tracks.length) % _tracks.length);
+    if (_tracks.isEmpty) return;
+    if (widget.audioHandler != null) { await widget.audioHandler!.skipToPrevious(); }
+    else { await _playTrack(((_currentIndex ?? 0) - 1 + _tracks.length) % _tracks.length); }
   }
 
   Future<void> _toggleLike(LocalTrack track) async {
@@ -417,7 +432,7 @@ class _BeatzaShellState extends State<BeatzaShell> {
             Text(track.artist, style: const TextStyle(fontSize: 9, color: Colors.white54)),
           ])),
           IconButton(visualDensity: VisualDensity.compact, onPressed: _playPrevious, icon: const Icon(Icons.skip_previous_rounded, color: Colors.white70)),
-          IconButton(visualDensity: VisualDensity.compact, onPressed: () => _isPlaying ? _player?.pause() : _player?.play(),
+          IconButton(visualDensity: VisualDensity.compact, onPressed: () => _isPlaying ? (widget.audioHandler?.pause() ?? _activePlayer.pause()) : (widget.audioHandler?.play() ?? _activePlayer.play()),
             icon: Icon(_isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: beatzaCyan)),
           IconButton(visualDensity: VisualDensity.compact, onPressed: _playNext, icon: const Icon(Icons.skip_next_rounded, color: Colors.white70)),
         ]),
