@@ -262,6 +262,107 @@ class _BeatzaShellState extends State<BeatzaShell> {
     else { await _playTrack(((_currentIndex ?? 0) - 1 + _tracks.length) % _tracks.length); }
   }
 
+  Future<void> _toggleShuffle() async {
+    final handler = widget.audioHandler;
+    if (handler == null) {
+      await _activePlayer.setShuffleModeEnabled(!_activePlayer.shuffleModeEnabled);
+    } else {
+      await handler.toggleShuffle();
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _cycleRepeat() async {
+    final handler = widget.audioHandler;
+    if (handler == null) {
+      final next = switch (_activePlayer.loopMode) {
+        LoopMode.off => LoopMode.all,
+        LoopMode.all => LoopMode.one,
+        LoopMode.one => LoopMode.off,
+      };
+      await _activePlayer.setLoopMode(next);
+    } else {
+      await handler.cycleRepeatMode();
+    }
+    if (mounted) setState(() {});
+  }
+
+  String get _repeatLabel {
+    final mode = widget.audioHandler?.repeatMode ?? switch (_activePlayer.loopMode) {
+      LoopMode.all => AudioServiceRepeatMode.all,
+      LoopMode.one => AudioServiceRepeatMode.one,
+      _ => AudioServiceRepeatMode.none,
+    };
+    return switch (mode) {
+      AudioServiceRepeatMode.all => 'Repeat all',
+      AudioServiceRepeatMode.one => 'Repeat one',
+      _ => 'Repeat off',
+    };
+  }
+
+  Future<void> _openNowPlaying() async {
+    if (_currentIndex == null || _currentIndex! >= _tracks.length) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _nowPlayingPage(),
+    ));
+  }
+
+  Widget _nowPlayingPage() {
+    final track = _tracks[_currentIndex!];
+    final shuffle = widget.audioHandler?.shuffleEnabled ?? _activePlayer.shuffleModeEnabled;
+    final repeat = _repeatLabel;
+    return Scaffold(
+      appBar: AppBar(title: const Text('NOW PLAYING'), centerTitle: true),
+      body: SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(26, 20, 26, 28),
+        child: Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          Container(width: 270, height: 270,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(34),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [beatzaPurple, Color(0xFF30204D), beatzaCyan]),
+              boxShadow: [BoxShadow(color: beatzaPurple.withValues(alpha: 0.25), blurRadius: 40, spreadRadius: 4)]),
+            child: const Icon(Icons.graphic_eq_rounded, size: 112, color: Colors.white)),
+          Column(children: [
+            Text(track.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(fontSize: 22, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 5),
+            Text(track.artist, style: const TextStyle(color: Colors.white54)),
+          ]),
+          Column(children: [
+            Slider(value: _duration.inMilliseconds <= 0 ? 0 : _position.inMilliseconds.clamp(0, _duration.inMilliseconds).toDouble(),
+              max: _duration.inMilliseconds <= 0 ? 1 : _duration.inMilliseconds.toDouble(),
+              onChanged: (value) => setState(() => _position = Duration(milliseconds: value.round())),
+              onChangeEnd: (value) => _player?.seek(Duration(milliseconds: value.round()))),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text(_formatDuration(_position), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+              Text(_formatDuration(_duration), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+            ]),
+          ]),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            IconButton(tooltip: 'Shuffle', onPressed: _toggleShuffle,
+              icon: Icon(Icons.shuffle_rounded, color: shuffle ? beatzaCyan : Colors.white54, size: 25)),
+            IconButton(tooltip: 'Previous', onPressed: _playPrevious, icon: const Icon(Icons.skip_previous_rounded, size: 38)),
+            Container(width: 68, height: 68, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [beatzaPurple, beatzaCyan])),
+              child: IconButton(onPressed: () async {
+                if (_isPlaying) { await (widget.audioHandler?.pause() ?? _activePlayer.pause()); }
+                else { await (widget.audioHandler?.play() ?? _activePlayer.play()); }
+                if (mounted) setState(() => _isPlaying = !_isPlaying);
+              }, icon: Icon(_isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 36))),
+            IconButton(tooltip: 'Next', onPressed: _playNext, icon: const Icon(Icons.skip_next_rounded, size: 38)),
+            IconButton(tooltip: repeat, onPressed: _cycleRepeat,
+              icon: Icon(Icons.repeat_rounded, color: repeat == 'Repeat off' ? Colors.white54 : beatzaCyan, size: 25)),
+          ]),
+          Text(repeat, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+        ]),
+      )),
+    );
+  }
+
+  String _formatDuration(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
   Future<void> _toggleLike(LocalTrack track) async {
     setState(() {
       if (!_likedPaths.add(track.path)) _likedPaths.remove(track.path);
