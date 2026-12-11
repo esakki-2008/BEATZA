@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
@@ -12,6 +13,27 @@ class BeatzaAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer player = AudioPlayer();
   StreamSubscription<PlaybackEvent>? _eventSubscription;
   List<MediaItem> _items = [];
+  bool shuffleEnabled = false;
+  AudioServiceRepeatMode repeatMode = AudioServiceRepeatMode.none;
+  final Random _random = Random();
+
+  Future<void> toggleShuffle() async {
+    shuffleEnabled = !shuffleEnabled;
+    await player.setShuffleModeEnabled(shuffleEnabled);
+  }
+
+  Future<void> cycleRepeatMode() async {
+    repeatMode = switch (repeatMode) {
+      AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
+      AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
+      _ => AudioServiceRepeatMode.none,
+    };
+    await player.setLoopMode(switch (repeatMode) {
+      AudioServiceRepeatMode.all => LoopMode.all,
+      AudioServiceRepeatMode.one => LoopMode.one,
+      _ => LoopMode.off,
+    });
+  }
 
   Future<void> setPlaylist(List<MediaItem> items) async {
     _items = List<MediaItem>.unmodifiable(items);
@@ -40,15 +62,34 @@ class BeatzaAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> skipToNext() async {
     if (_items.isEmpty) return;
+    if (repeatMode == AudioServiceRepeatMode.one) {
+      await player.seek(Duration.zero);
+      await play();
+      return;
+    }
     final current = _items.indexWhere((item) => item.id == mediaItem.value?.id);
-    await skipToQueueItem(current < _items.length - 1 ? current + 1 : 0);
+    final next = shuffleEnabled && _items.length > 1
+        ? (() { var value = current; while (value == current) { value = _random.nextInt(_items.length); } return value; })()
+        : (current < _items.length - 1 ? current + 1 : (repeatMode == AudioServiceRepeatMode.all ? 0 : current));
+    if (next == current && repeatMode != AudioServiceRepeatMode.all && !shuffleEnabled) {
+      await player.pause();
+      return;
+    }
+    await skipToQueueItem(next);
   }
 
   @override
   Future<void> skipToPrevious() async {
     if (_items.isEmpty) return;
+    if (player.position > const Duration(seconds: 3)) {
+      await player.seek(Duration.zero);
+      return;
+    }
     final current = _items.indexWhere((item) => item.id == mediaItem.value?.id);
-    await skipToQueueItem(current > 0 ? current - 1 : _items.length - 1);
+    final previous = shuffleEnabled && _items.length > 1
+        ? (() { var value = current; while (value == current) { value = _random.nextInt(_items.length); } return value; })()
+        : (current > 0 ? current - 1 : (_items.length - 1));
+    await skipToQueueItem(previous);
   }
 
   @override
