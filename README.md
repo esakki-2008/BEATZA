@@ -2,7 +2,7 @@
 
 BEATZA is an offline-first personal music player built with Flutter. It is designed to make a listener's own music library simple to manage and enjoy, including when there is no internet connection.
 
-> Current status: local audio import, private app-managed offline copies on native platforms, library persistence, in-app playback controls, search, likes, mini-player, shuffle/repeat controls, a full-screen player, storage usage reporting, managed-file cleanup, and Android audio-service integration are implemented. Physical-device validation is still required.
+> Current status: local audio import, private app-managed offline copies on native platforms, library persistence, in-app playback controls, search, likes, mini-player, shuffle/repeat controls, a full-screen player, storage usage reporting, managed-file cleanup, Android audio-service integration, and on-device MyMusic DNA preferences are implemented. Physical-device validation is still required.
 
 ## Product direction
 
