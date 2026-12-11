@@ -412,12 +412,28 @@ class _BeatzaShellState extends State<BeatzaShell> {
     await _saveLibrary();
   }
 
+  Future<void> _openStorageManager() async {
+    final sizes = <String, int>{};
+    for (final track in _tracks) {
+      sizes[track.path] = await audio_storage.audioFileSize(track.path);
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StorageManagerPage(
+        tracks: List<LocalTrack>.of(_tracks),
+        sizes: sizes,
+        onRemove: _removeTrack,
+      ),
+    ));
+  }
+
   Future<void> _removeTrack(LocalTrack track) async {
     if (_currentIndex != null && _tracks[_currentIndex!].path == track.path) {
       await _player?.stop();
       _currentIndex = null;
       _isPlaying = false;
     }
+    await audio_storage.deleteManagedAudioFile(track.path);
     setState(() {
       _tracks.removeWhere((item) => item.path == track.path);
       _likedPaths.remove(track.path);
@@ -679,6 +695,11 @@ class _BeatzaShellState extends State<BeatzaShell> {
         const SizedBox(height: 18),
         Row(children: [
           const Expanded(child: Text('All music', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+          IconButton(
+            tooltip: 'Storage manager',
+            onPressed: _openStorageManager,
+            icon: const Icon(Icons.storage_rounded, color: beatzaCyan),
+          ),
           TextButton.icon(onPressed: _importAudio, icon: const Icon(Icons.add_rounded, size: 17), label: const Text('Import')),
         ]),
         if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 11))),
@@ -713,5 +734,144 @@ class _BeatzaShellState extends State<BeatzaShell> {
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
+  }
+}
+
+
+class StorageManagerPage extends StatefulWidget {
+  const StorageManagerPage({
+    super.key,
+    required this.tracks,
+    required this.sizes,
+    required this.onRemove,
+  });
+
+  final List<LocalTrack> tracks;
+  final Map<String, int> sizes;
+  final Future<void> Function(LocalTrack track) onRemove;
+
+  @override
+  State<StorageManagerPage> createState() => _StorageManagerPageState();
+}
+
+class _StorageManagerPageState extends State<StorageManagerPage> {
+  late final List<LocalTrack> _tracks = List<LocalTrack>.of(widget.tracks);
+
+  int get _totalBytes =>
+      _tracks.fold(0, (total, track) => total + (widget.sizes[track.path] ?? 0));
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  Future<void> _remove(LocalTrack track) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: beatzaSurface,
+        title: const Text('Remove downloaded track?'),
+        content: Text(
+          '“${track.title}” will be removed from BEATZA and its managed offline copy will be deleted. The original file you imported is not touched.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await widget.onRemove(track);
+    if (mounted) setState(() => _tracks.removeWhere((item) => item.path == track.path));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('STORAGE MANAGER'), centerTitle: true),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF49316B), Color(0xFF17606B)],
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.storage_rounded, color: Colors.white, size: 26),
+                    const SizedBox(height: 12),
+                    Text(
+                      _formatBytes(_totalBytes),
+                      style: GoogleFonts.poppins(fontSize: 27, fontWeight: FontWeight.w700),
+                    ),
+                    const Text('Music storage used by this library',
+                      style: TextStyle(color: Colors.white70, fontSize: 11)),
+                    const SizedBox(height: 6),
+                    Text('${_tracks.length} ${_tracks.length == 1 ? 'track' : 'tracks'}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              const Text('MANAGED MUSIC', style: TextStyle(
+                fontSize: 11, letterSpacing: 1.5, color: beatzaCyan, fontWeight: FontWeight.w700,
+              )),
+              const SizedBox(height: 10),
+              Expanded(
+                child: _tracks.isEmpty
+                    ? const Center(child: Text('No music stored in BEATZA.'))
+                    : ListView.separated(
+                        itemCount: _tracks.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 7),
+                        itemBuilder: (context, index) {
+                          final track = _tracks[index];
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: beatzaSurface,
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: ListTile(
+                              leading: const Icon(Icons.music_note_rounded, color: beatzaPurple),
+                              title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              subtitle: Text(_formatBytes(widget.sizes[track.path] ?? 0)),
+                              trailing: IconButton(
+                                tooltip: 'Remove managed copy',
+                                onPressed: () => _remove(track),
+                                icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              const Text(
+                'Removing a track deletes only BEATZA’s managed copy. Your original imported file is kept.',
+                style: TextStyle(color: Colors.white54, fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
