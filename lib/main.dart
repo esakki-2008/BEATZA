@@ -101,6 +101,11 @@ class _BeatzaShellState extends State<BeatzaShell> {
   Duration _duration = Duration.zero;
   String? _error;
   String _searchQuery = '';
+  final Set<String> _preferredLanguages = {'Tamil'};
+  final Set<String> _preferredGenres = {'Melody'};
+  final Set<String> _preferredMoods = {'Chill'};
+  final List<String> _favoriteSingers = [];
+  final List<String> _favoriteMusicDirectors = [];
 
   List<LocalTrack> get _filteredTracks => _tracks.where(
     (track) => '${track.title} ${track.artist}'.toLowerCase().contains(_searchQuery),
@@ -121,6 +126,21 @@ class _BeatzaShellState extends State<BeatzaShell> {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getStringList('beatza.localTracks') ?? [];
     final liked = prefs.getStringList('beatza.likedTracks') ?? [];
+    _preferredLanguages
+      ..clear()
+      ..addAll(prefs.getStringList('beatza.dna.languages') ?? ['Tamil']);
+    _preferredGenres
+      ..clear()
+      ..addAll(prefs.getStringList('beatza.dna.genres') ?? ['Melody']);
+    _preferredMoods
+      ..clear()
+      ..addAll(prefs.getStringList('beatza.dna.moods') ?? ['Chill']);
+    _favoriteSingers
+      ..clear()
+      ..addAll(prefs.getStringList('beatza.dna.singers') ?? []);
+    _favoriteMusicDirectors
+      ..clear()
+      ..addAll(prefs.getStringList('beatza.dna.directors') ?? []);
     final loadedTracks = <LocalTrack>[];
     for (final item in stored) {
       try {
@@ -405,6 +425,47 @@ class _BeatzaShellState extends State<BeatzaShell> {
     return '$minutes:$seconds';
   }
 
+  Future<void> _saveMusicDNA() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('beatza.dna.languages', _preferredLanguages.toList());
+    await prefs.setStringList('beatza.dna.genres', _preferredGenres.toList());
+    await prefs.setStringList('beatza.dna.moods', _preferredMoods.toList());
+    await prefs.setStringList('beatza.dna.singers', _favoriteSingers);
+    await prefs.setStringList('beatza.dna.directors', _favoriteMusicDirectors);
+  }
+
+  Future<void> _openMusicDNA() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => MusicDnaPage(
+        languages: _preferredLanguages,
+        genres: _preferredGenres,
+        moods: _preferredMoods,
+        singers: _favoriteSingers,
+        directors: _favoriteMusicDirectors,
+        onSave: (languages, genres, moods, singers, directors) async {
+          setState(() {
+            _preferredLanguages
+              ..clear()
+              ..addAll(languages);
+            _preferredGenres
+              ..clear()
+              ..addAll(genres);
+            _preferredMoods
+              ..clear()
+              ..addAll(moods);
+            _favoriteSingers
+              ..clear()
+              ..addAll(singers);
+            _favoriteMusicDirectors
+              ..clear()
+              ..addAll(directors);
+          });
+          await _saveMusicDNA();
+        },
+      ),
+    ));
+  }
+
   Future<void> _toggleLike(LocalTrack track) async {
     setState(() {
       if (!_likedPaths.add(track.path)) _likedPaths.remove(track.path);
@@ -478,6 +539,11 @@ class _BeatzaShellState extends State<BeatzaShell> {
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
       sliver: SliverList(delegate: SliverChildListDelegate([
         _brandHeader(), const SizedBox(height: 28),
+        if (_preferredLanguages.isNotEmpty || _preferredGenres.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(
+            'YOUR DNA  •  ${_preferredLanguages.take(2).join(' / ')}  •  ${_preferredGenres.take(2).join(' / ')}',
+            style: const TextStyle(color: beatzaCyan, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w600),
+          )),
         Text('YOUR MUSIC. YOUR WORLD.', style: TextStyle(color: beatzaCyan.withValues(alpha: 0.9), fontSize: 10, letterSpacing: 2, fontWeight: FontWeight.w700)),
         const SizedBox(height: 7),
         Text('Feel the rhythm.', style: GoogleFonts.poppins(fontSize: 27, fontWeight: FontWeight.w700)),
@@ -502,6 +568,8 @@ class _BeatzaShellState extends State<BeatzaShell> {
       Text('FEEL EVERY BEAT.', style: GoogleFonts.poppins(fontSize: 8, letterSpacing: 2, color: beatzaCyan, fontWeight: FontWeight.w600)),
     ]),
     const Spacer(),
+    IconButton(tooltip: 'MyMusic DNA', onPressed: _openMusicDNA, icon: const Icon(Icons.tune_rounded, color: beatzaCyan), style: IconButton.styleFrom(backgroundColor: beatzaSurface)),
+    const SizedBox(width: 5),
     IconButton(tooltip: 'Import music', onPressed: _importAudio, icon: const Icon(Icons.add_rounded), style: IconButton.styleFrom(backgroundColor: beatzaSurface)),
   ]);
 
@@ -871,6 +939,164 @@ class _StorageManagerPageState extends State<StorageManagerPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+class MusicDnaPage extends StatefulWidget {
+  const MusicDnaPage({
+    super.key,
+    required this.languages,
+    required this.genres,
+    required this.moods,
+    required this.singers,
+    required this.directors,
+    required this.onSave,
+  });
+
+  final Set<String> languages;
+  final Set<String> genres;
+  final Set<String> moods;
+  final List<String> singers;
+  final List<String> directors;
+  final Future<void> Function(Set<String>, Set<String>, Set<String>, List<String>, List<String>) onSave;
+
+  @override
+  State<MusicDnaPage> createState() => _MusicDnaPageState();
+}
+
+class _MusicDnaPageState extends State<MusicDnaPage> {
+  static const _languages = ['Tamil', 'Hindi', 'Telugu', 'Malayalam', 'Kannada', 'Marathi', 'Bengali', 'English', 'Punjabi'];
+  static const _genres = ['Melody', 'Kuthu', 'Folk', 'Classical', 'Devotional', 'Hip-hop', 'Indie', 'Rock', 'Pop', 'Jazz'];
+  static const _moods = ['Chill', 'Happy', 'Romantic', 'Energetic', 'Sad', 'Focus', 'Workout', 'Travel'];
+  late final Set<String> _selectedLanguages = Set.of(widget.languages);
+  late final Set<String> _selectedGenres = Set.of(widget.genres);
+  late final Set<String> _selectedMoods = Set.of(widget.moods);
+  late final List<String> _singers = List.of(widget.singers);
+  late final List<String> _directors = List.of(widget.directors);
+  final _singerController = TextEditingController();
+  final _directorController = TextEditingController();
+
+  void _addName(TextEditingController controller, List<String> destination) {
+    final value = controller.text.trim();
+    if (value.isEmpty || destination.any((name) => name.toLowerCase() == value.toLowerCase())) return;
+    setState(() => destination.add(value));
+    controller.clear();
+  }
+
+  Widget _choiceSection(String title, String subtitle, List<String> options, Set<String> selected) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 3),
+      Text(subtitle, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+      const SizedBox(height: 9),
+      Wrap(spacing: 8, runSpacing: 2, children: [
+        for (final option in options)
+          FilterChip(
+            label: Text(option),
+            selected: selected.contains(option),
+            showCheckmark: false,
+            selectedColor: beatzaPurple.withValues(alpha: 0.75),
+            backgroundColor: beatzaSurface,
+            side: BorderSide(color: selected.contains(option) ? beatzaCyan : Colors.white12),
+            onSelected: (value) => setState(() {
+              if (value) { selected.add(option); } else { selected.remove(option); }
+            }),
+          ),
+      ]),
+    ]);
+  }
+
+  Widget _nameEditor(String title, String hint, TextEditingController controller, List<String> values) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 9),
+      Row(children: [
+        Expanded(child: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            hintText: hint,
+            filled: true,
+            fillColor: beatzaSurface,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
+          ),
+          onSubmitted: (_) => _addName(controller, values),
+        )),
+        const SizedBox(width: 8),
+        IconButton.filled(onPressed: () => _addName(controller, values), icon: const Icon(Icons.add_rounded)),
+      ]),
+      if (values.isNotEmpty) Wrap(spacing: 7, children: [
+        for (final name in values)
+          InputChip(
+            label: Text(name),
+            onDeleted: () => setState(() => values.remove(name)),
+            backgroundColor: beatzaSurface,
+          ),
+      ]),
+    ]);
+  }
+
+  Future<void> _save() async {
+    if (_selectedLanguages.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose at least one language.')));
+      return;
+    }
+    await widget.onSave(_selectedLanguages, _selectedGenres, _selectedMoods, _singers, _directors);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    _singerController.dispose();
+    _directorController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('MYMUSIC DNA'), centerTitle: true),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(19, 12, 19, 28),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(17),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(17),
+              gradient: const LinearGradient(colors: [Color(0xFF49316B), Color(0xFF17606B)]),
+            ),
+            child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 28),
+              SizedBox(height: 9),
+              Text('Your taste. Your soundtrack.', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              SizedBox(height: 4),
+              Text('Choose what you love. BEATZA saves these preferences on this device.', style: TextStyle(fontSize: 11, color: Colors.white70)),
+            ]),
+          ),
+          const SizedBox(height: 24),
+          _choiceSection('Languages', 'Select every language you enjoy.', _languages, _selectedLanguages),
+          const SizedBox(height: 22),
+          _choiceSection('Genres', 'Pick the sounds you come back to.', _genres, _selectedGenres),
+          const SizedBox(height: 22),
+          _choiceSection('Moods', 'What kind of soundtrack fits your day?', _moods, _selectedMoods),
+          const SizedBox(height: 22),
+          _nameEditor('Favourite singers', 'Add a singer name', _singerController, _singers),
+          const SizedBox(height: 22),
+          _nameEditor('Favourite music directors', 'Add a music director', _directorController, _directors),
+          const SizedBox(height: 26),
+          FilledButton.icon(
+            onPressed: _save,
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Save my music DNA'),
+            style: FilledButton.styleFrom(backgroundColor: beatzaPurple, padding: const EdgeInsets.symmetric(vertical: 15)),
+          ),
+          const SizedBox(height: 8),
+          const Text('These choices are stored locally. BEATZA does not send them to a server.', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.white54)),
+        ],
       ),
     );
   }
