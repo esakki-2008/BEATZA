@@ -53,8 +53,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(moodChip);
     await tester.scrollUntilVisible(find.text('Favourite singers'), 350, scrollable: find.byType(Scrollable).last);
-    await tester.enterText(find.byType(TextField).first, 'A. R. Rahman');
-    await tester.tap(find.byIcon(Icons.add_rounded).last);
+    final singerField = find.byWidgetPredicate((widget) => widget is TextField && widget.decoration?.hintText == 'Add a singer name');
+    await tester.enterText(singerField, 'A. R. Rahman');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('A. R. Rahman'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Save my music DNA'), 350, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('Save my music DNA'));
     await tester.pumpAndSettle();
