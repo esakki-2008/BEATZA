@@ -21,7 +21,7 @@ Future<String?> storeAudioFile(String sourcePath, String title) async {
       : '';
   final safeTitle = title
       .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
   final baseName = safeTitle.isEmpty ? 'track' : safeTitle;
   final destination = File('${musicDirectory.path}${Platform.pathSeparator}$baseName$extension');
