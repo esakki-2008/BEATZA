@@ -2,7 +2,7 @@
 
 BEATZA is an offline-first personal music player built with Flutter. It is designed to make a listener's own music library simple to manage and enjoy, including when there is no internet connection.
 
-> Current status: local audio import, private app-managed offline copies on native platforms, library persistence, in-app playback controls, search, likes, mini-player, shuffle/repeat controls, a full-screen player, and Android audio-service integration are implemented. Physical-device validation is still required. Physical-device validation is still required.
+> Current status: local audio import, private app-managed offline copies on native platforms, library persistence, in-app playback controls, search, likes, mini-player, shuffle/repeat controls, a full-screen player, storage usage reporting, managed-file cleanup, and Android audio-service integration are implemented. Physical-device validation is still required.
 
 ## Product direction
 
@@ -32,8 +32,10 @@ BEATZA is an offline-first personal music player built with Flutter. It is desig
 - Search imported tracks by filename.
 - Like tracks and remove tracks from the BEATZA library.
 - Display an empty state when no local music has been imported.
+- View estimated music storage usage and each imported track's size.
+- Remove a track and its BEATZA-managed offline copy without deleting the original imported file.
 
-On native platforms, BEATZA copies imported audio into its private app storage. Removing a track from the library currently removes its library entry, not the underlying managed file; a dedicated storage-cleanup screen is planned. Browser imports use browser-managed storage and remain subject to browser storage limits.
+On native platforms, BEATZA copies imported audio into its private app storage. The Storage Manager reports the size of each managed track and can delete only files located inside BEATZA's managed music directory; the original imported file is not deleted. Browser imports remain in browser-managed storage, where displayed sizes are estimates and removing a track releases its saved library reference subject to browser storage behavior.
 
 ## Getting started
 
@@ -48,7 +50,7 @@ Android builds can be produced using a configured cloud CI runner; a local Andro
 - Validate background playback, Android notification controls, and lock-screen controls on a physical Android device.
 - Reliable metadata and artwork extraction.
 - Playlist creation and recently played history persistence.
-- Storage usage reporting, managed-file cleanup, and low-storage warnings.
+- Low-storage warnings and a more detailed device-wide storage overview.
 - A dedicated media library/database and resilient handling of moved files.
 - Offline download management only for music that is licensed for distribution or otherwise legally available to the user.
 
