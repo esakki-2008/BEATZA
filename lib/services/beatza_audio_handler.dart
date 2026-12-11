@@ -21,7 +21,11 @@ class BeatzaAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> _load(int index) async {
     if (index < 0 || index >= _items.length) return;
     final item = _items[index];
-    await player.setFilePath(item.id);
+    if (item.id.startsWith('data:') || item.id.startsWith('http://') || item.id.startsWith('https://')) {
+      await player.setAudioSource(AudioSource.uri(Uri.parse(item.id)));
+    } else {
+      await player.setFilePath(item.id);
+    }
     mediaItem.add(item.copyWith(duration: player.duration));
     _broadcastState(player.playbackEvent);
   }
