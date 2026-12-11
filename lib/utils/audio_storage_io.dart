@@ -13,6 +13,8 @@ Future<String?> storeAudioFile(String sourcePath, String title) async {
   if (!await musicDirectory.exists()) {
     await musicDirectory.create(recursive: true);
   }
+  final managedPrefix = '${musicDirectory.path}${Platform.pathSeparator}';
+  if (sourcePath.startsWith(managedPrefix)) return sourcePath;
 
   final extension = sourcePath.contains('.')
       ? sourcePath.substring(sourcePath.lastIndexOf('.'))
@@ -22,13 +24,8 @@ Future<String?> storeAudioFile(String sourcePath, String title) async {
       .replaceAll(RegExp(r'\\s+'), ' ')
       .trim();
   final baseName = safeTitle.isEmpty ? 'track' : safeTitle;
-  var destination = File('${musicDirectory.path}${Platform.pathSeparator}$baseName$extension');
-  var suffix = 1;
-  while (await destination.exists()) {
-    destination = File(
-      '${musicDirectory.path}${Platform.pathSeparator}$baseName (${suffix++})$extension',
-    );
-  }
+  final destination = File('${musicDirectory.path}${Platform.pathSeparator}$baseName$extension');
+  if (await destination.exists()) return destination.path;
 
   final copied = await source.copy(destination.path);
   return copied.path;
