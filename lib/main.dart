@@ -128,14 +128,21 @@ class _BeatzaShellState extends State<BeatzaShell> {
           if (kIsWeb || file_check.localFileExists(track.path)) _tracks.add(track);
         } catch (_) {}
       }
-      _likedPaths.addAll(liked);
+      for (final track in _tracks) {
+        if (liked.contains(track.title)) _likedPaths.add(track.path);
+      }
     });
   }
 
   Future<void> _saveLibrary() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('beatza.localTracks', _tracks.map((e) => jsonEncode(e.toJson())).toList());
-    await prefs.setStringList('beatza.likedTracks', _likedPaths.toList());
+    final likedTitles = _tracks
+        .where((track) => _likedPaths.contains(track.path))
+        .map((track) => track.title)
+        .toSet()
+        .toList();
+    await prefs.setStringList('beatza.likedTracks', likedTitles);
   }
 
   Future<void> _importAudio() async {
