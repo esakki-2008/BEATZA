@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'services/beatza_audio_handler.dart';
+import 'utils/file_exists_stub.dart' if (dart.library.io) 'utils/file_exists_io.dart' as file_check;
 
 const beatzaBackground = Color(0xFF090910);
 const beatzaSurface = Color(0xFF151521);
@@ -124,7 +125,7 @@ class _BeatzaShellState extends State<BeatzaShell> {
       for (final item in stored) {
         try {
           final track = LocalTrack.fromJson(jsonDecode(item) as Map<String, dynamic>);
-          if (File(track.path).existsSync()) _tracks.add(track);
+          if (kIsWeb || file_check.localFileExists(track.path)) _tracks.add(track);
         } catch (_) {}
       }
       _likedPaths.addAll(liked);
@@ -141,17 +142,19 @@ class _BeatzaShellState extends State<BeatzaShell> {
     if (_isImporting) return;
     setState(() { _isImporting = true; _error = null; });
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true, withData: false);
+      final result = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true, withData: kIsWeb);
       if (result == null) return;
       var added = 0;
       for (final file in result.files) {
-        final path = file.path;
+        final path = kIsWeb
+            ? (file.bytes == null ? null : Uri.dataFromBytes(file.bytes!, mimeType: _audioMimeType(file.name)).toString())
+            : file.path;
         if (path == null || path.isEmpty || _tracks.any((track) => track.path == path)) continue;
         final name = file.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
         _tracks.add(LocalTrack(path: path, title: name.isEmpty ? file.name : name));
         added++;
       }
-      await _saveLibrary();
+      if (!kIsWeb) await _saveLibrary();
       if (!mounted) return;
       setState(() {});
       _showMessage(added == 0 ? 'No new audio files were added.' : 'Added $added ${added == 1 ? 'track' : 'tracks'} to your library.');
@@ -177,7 +180,7 @@ class _BeatzaShellState extends State<BeatzaShell> {
           await handler.setPlaylist(_tracks.map((track) => MediaItem(id: track.path, title: track.title, artist: track.artist)).toList());
           await handler.skipToQueueItem(index);
         } else {
-          await player.setFilePath(_tracks[index].path);
+          await _setTrackSource(player, _tracks[index].path);
         }
         _currentIndex = index;
         _position = Duration.zero;
@@ -208,6 +211,28 @@ class _BeatzaShellState extends State<BeatzaShell> {
     } catch (_) {
       if (mounted) _showMessage('Unable to play this file. Check that it is a supported audio format.');
     }
+  }
+
+  Future<void> _setTrackSource(AudioPlayer player, String source) async {
+    if (source.startsWith('data:') || source.startsWith('http://') || source.startsWith('https://')) {
+      await player.setAudioSource(AudioSource.uri(Uri.parse(source)));
+    } else {
+      await player.setFilePath(source);
+    }
+  }
+
+  String _audioMimeType(String name) {
+    final extension = name.split('.').last.toLowerCase();
+    return switch (extension) {
+      'mp3' => 'audio/mpeg',
+      'wav' => 'audio/wav',
+      'm4a' => 'audio/mp4',
+      'aac' => 'audio/aac',
+      'ogg' => 'audio/ogg',
+      'flac' => 'audio/flac',
+      'opus' => 'audio/opus',
+      _ => 'application/octet-stream',
+    };
   }
 
   Future<void> _playNext() async {
