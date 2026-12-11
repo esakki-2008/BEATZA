@@ -25,7 +25,7 @@ Future<void> main() async {
       androidNotificationChannelId: 'com.esakkiraja.beatza.audio',
       androidNotificationChannelName: 'BEATZA music playback',
       androidNotificationOngoing: true,
-      androidStopForegroundOnPause: false,
+      androidStopForegroundOnPause: true,
     ),
   );
   runApp(BeatzaApp(audioHandler: beatzaAudioHandler));
