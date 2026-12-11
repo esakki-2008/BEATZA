@@ -2,21 +2,38 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'services/beatza_audio_handler.dart';
 
 const beatzaBackground = Color(0xFF090910);
 const beatzaSurface = Color(0xFF151521);
 const beatzaPurple = Color(0xFF9B5CFF);
 const beatzaCyan = Color(0xFF35D9E8);
 
-void main() => runApp(const BeatzaApp());
+late final BeatzaAudioHandler beatzaAudioHandler;
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  beatzaAudioHandler = await AudioService.init<BeatzaAudioHandler>(
+    builder: BeatzaAudioHandler.new,
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'com.esakkiraja.beatza.audio',
+      androidNotificationChannelName: 'BEATZA music playback',
+      androidNotificationOngoing: true,
+      androidStopForegroundOnPause: false,
+    ),
+  );
+  runApp(BeatzaApp(audioHandler: beatzaAudioHandler));
+}
 
 class BeatzaApp extends StatelessWidget {
-  const BeatzaApp({super.key});
+  const BeatzaApp({super.key, this.audioHandler});
+  final BeatzaAudioHandler? audioHandler;
   @override
   Widget build(BuildContext context) {
     final base = ThemeData(
@@ -37,7 +54,7 @@ class BeatzaApp extends StatelessWidget {
           )),
         ),
       ),
-      home: const BeatzaShell(),
+      home: BeatzaShell(audioHandler: audioHandler),
     );
   }
 }
@@ -55,7 +72,8 @@ class LocalTrack {
 }
 
 class BeatzaShell extends StatefulWidget {
-  const BeatzaShell({super.key});
+  const BeatzaShell({super.key, this.audioHandler});
+  final BeatzaAudioHandler? audioHandler;
   @override
   State<BeatzaShell> createState() => _BeatzaShellState();
 }
@@ -67,7 +85,10 @@ class _BeatzaShellState extends State<BeatzaShell> {
   final List<LocalTrack> _tracks = [];
   final Set<String> _likedPaths = {};
   final List<String> _recentPaths = [];
-  AudioPlayer? _player;
+  AudioPlayer? _fallbackPlayer;
+  AudioPlayer get _activePlayer => widget.audioHandler?.player ?? (_fallbackPlayer ??= AudioPlayer());
+  AudioPlayer? get _player => widget.audioHandler?.player ?? _fallbackPlayer;
+  StreamSubscription<MediaItem?>? _mediaItemSubscription;
   StreamSubscription<PlayerState>? _playerStateSubscription;
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration?>? _durationSubscription;
@@ -139,7 +160,7 @@ class _BeatzaShellState extends State<BeatzaShell> {
   Future<void> _playTrack(int index) async {
     if (index < 0 || index >= _tracks.length) return;
     try {
-      final player = _player ??= AudioPlayer();
+      final player = _activePlayer;
       if (_currentIndex == index && player.playing) {
         await player.pause();
         if (mounted) setState(() => _isPlaying = false);
@@ -171,7 +192,7 @@ class _BeatzaShellState extends State<BeatzaShell> {
       _recentPaths.remove(_tracks[index].path);
       _recentPaths.insert(0, _tracks[index].path);
       if (_recentPaths.length > 30) _recentPaths.removeLast();
-      unawaited(player.play());
+      unawaited(widget.audioHandler?.play() ?? player.play());
       if (mounted) setState(() => _isPlaying = true);
     } catch (_) {
       if (mounted) _showMessage('Unable to play this file. Check that it is a supported audio format.');
@@ -211,7 +232,8 @@ class _BeatzaShellState extends State<BeatzaShell> {
     _playerStateSubscription?.cancel();
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
-    _player?.dispose();
+    _mediaItemSubscription?.cancel();
+    _fallbackPlayer?.dispose();
     super.dispose();
   }
 
