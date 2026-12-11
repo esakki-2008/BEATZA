@@ -133,6 +133,7 @@ class _BeatzaShellState extends State<BeatzaShell> {
   }
 
   Future<void> _saveLibrary() async {
+    if (kIsWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('beatza.localTracks', _tracks.map((e) => jsonEncode(e.toJson())).toList());
     await prefs.setStringList('beatza.likedTracks', _likedPaths.toList());
