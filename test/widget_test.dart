@@ -40,12 +40,13 @@ void main() {
     await tester.tap(find.byTooltip('MyMusic DNA'));
     await tester.pumpAndSettle();
     expect(find.text('MYMUSIC DNA'), findsOneWidget);
-    expect(find.text('Favourite singers'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilterChip, 'Hindi'));
     await tester.tap(find.widgetWithText(FilterChip, 'Kuthu'));
     await tester.tap(find.widgetWithText(FilterChip, 'Travel'));
+    await tester.scrollUntilVisible(find.text('Favourite singers'), 350, scrollable: find.byType(Scrollable).last);
     await tester.enterText(find.byType(TextField).first, 'A. R. Rahman');
     await tester.tap(find.byIcon(Icons.add_rounded).last);
+    await tester.scrollUntilVisible(find.text('Save my music DNA'), 350, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('Save my music DNA'));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
